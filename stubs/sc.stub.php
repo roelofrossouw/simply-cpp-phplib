@@ -1002,6 +1002,244 @@ final class Mail
     }
 }
 
+/**
+ * An image edited in place, as Imagick edits one, without ImageMagick or Ghostscript (sc-image's
+ * sc::image::raster, on OpenCV and giflib). It reads JPEG (turned upright by its EXIF orientation),
+ * PNG, GIF, WebP, BMP and TIFF (the first frame or page), and writes PNG, JPEG, WebP, BMP and TIFF,
+ * never with the source's metadata (EXIF, ICC profiles, comments). JPEG and BMP have no alpha:
+ * the image is laid on white for them.
+ *
+ *     $logo = \SC\Image::open($upload)->border('white', 10, 10)->trim(5000 / 65535);
+ *     $logo->resize(776, 300, true);   // fitted inside, in proportion
+ *     \SC\Image::blank(776, 300)->composite($logo, 776 - $logo->width(), 0)->save('logo.jpg');
+ *     header('Content-Type: ' . $image->mimeType());
+ *     echo $image;                     // in the format it was read in
+ *
+ * Edits return the image, so they chain; clone copies it. A colour is CSS text: '#rgb', '#rrggbb',
+ * '#rrggbbaa', 'rgb()', 'rgba()', 'hsl()', a name ('white', 'green', 'transparent'); other text
+ * throws. Sizes and offsets may be floats, cut to whole pixels as Imagick does. A fuzz is from 0
+ * (the same colour) to 1 (black to white), measured as ImageMagick does: Imagick's fuzz on its
+ * 0..65535 scale divided by 65535 (trimImage(1000) is trim(1000 / 65535)).
+ *
+ * @link https://github.com/roelofrossouw/simply-cpp/wiki/PHP
+ */
+final class Image implements \Stringable
+{
+    /** Made by open(), fromString(), blank() or gradient(). */
+    private function __construct()
+    {
+    }
+
+    /**
+     * Reads an image file.
+     *
+     * @throws Exception For a file that isn't there or isn't an image it reads.
+     */
+    public static function open(string $path): Image
+    {
+    }
+
+    /**
+     * Reads an image file's bytes (an upload, a download, a mail's attachment).
+     *
+     * @throws Exception For bytes that aren't an image it reads.
+     */
+    public static function fromString(string $bytes): Image
+    {
+    }
+
+    /**
+     * A new image filled with colour, which may be 'transparent' (Imagick's newImage()).
+     *
+     * @throws Exception For a size of 0 or a colour it doesn't know.
+     */
+    public static function blank(int|float $width, int|float $height, string $colour = 'white'): Image
+    {
+    }
+
+    /**
+     * A vertical gradient, from at the top to to at the bottom (Imagick's newPseudoImage() with
+     * "gradient:from-to"). Mixed with alpha premultiplied: 'transparent' to 'white' fades in white,
+     * not through grey.
+     */
+    public static function gradient(int|float $width, int|float $height, string $from, string $to): Image
+    {
+    }
+
+    /** In pixels. */
+    public function width(): int
+    {
+    }
+
+    /** In pixels. */
+    public function height(): int
+    {
+    }
+
+    /**
+     * 'PNG', 'JPEG', 'WEBP', 'BMP' or 'TIFF': what it was read as (PNG for a GIF, blank() and
+     * gradient()), and what echo and __toString() write.
+     */
+    public function format(): string
+    {
+    }
+
+    /**
+     * The format echo and __toString() write: 'png', 'jpeg' (or 'jpg'), 'webp', 'bmp' or 'tiff'.
+     *
+     * @throws Exception For another one (GIF isn't written).
+     */
+    public function setFormat(string $format): static
+    {
+    }
+
+    /** format()'s content type, for a Content-Type header: 'image/png', 'image/jpeg' ... */
+    public function mimeType(): string
+    {
+    }
+
+    /**
+     * Cuts off the edges that match the corners within fuzz (Imagick's trimImage()). An image all
+     * one colour stays as it is.
+     *
+     * @throws Exception For a fuzz outside 0 to 1.
+     */
+    public function trim(float $fuzz = 0): static
+    {
+    }
+
+    /** Frames it: x columns on the left and right, y rows on the top and bottom (borderImage()). */
+    public function border(string $colour, int|float $x, int|float $y): static
+    {
+    }
+
+    /**
+     * Scales to width x height; 0 for one follows from the other in proportion. With fit, the
+     * largest size inside both, in proportion (Imagick's bestfit). Smaller by averaging, larger by
+     * Lanczos.
+     *
+     * @throws Exception For 0 x 0 or a negative size.
+     */
+    public function resize(int|float $width, int|float $height, bool $fit = false): static
+    {
+    }
+
+    /** resize() under Imagick's other name (metadata is never written anyway). */
+    public function thumbnail(int|float $width, int|float $height, bool $fit = false): static
+    {
+    }
+
+    /**
+     * Keeps width x height from x, y; what lies outside the image is left out (cropImage()).
+     *
+     * @throws Exception For an area that misses the image.
+     */
+    public function crop(int|float $x, int|float $y, int|float $width, int|float $height): static
+    {
+    }
+
+    /**
+     * A new canvas of width x height filled with background, the image's top left corner at x, y,
+     * which may be negative (moved left or up: what falls outside is cut off). This is how 1web's
+     * extentImage() calls behave on its servers.
+     */
+    public function extent(int|float $width, int|float $height, int|float $x = 0, int|float $y = 0, string $background = 'white'): static
+    {
+    }
+
+    /** Lays image on top, its top left corner at x, y, blended by its alpha (COMPOSITE_OVER). */
+    public function composite(Image $image, int|float $x = 0, int|float $y = 0): static
+    {
+    }
+
+    /** Makes the pixels within fuzz of colour transparent (paintTransparentImage()). */
+    public function transparent(string $colour, float $fuzz = 0): static
+    {
+    }
+
+    /**
+     * Multiplies every pixel's alpha by opacity, from 0 (invisible) to 1 (setImageOpacity()).
+     *
+     * @throws Exception For a value outside 0 to 1.
+     */
+    public function opacity(float $opacity): static
+    {
+    }
+
+    /** Mirrors top to bottom (flipImage()). */
+    public function flip(): static
+    {
+    }
+
+    /** Mirrors left to right (flopImage()). */
+    public function flop(): static
+    {
+    }
+
+    /**
+     * Turns clockwise (rotateImage()); the canvas grows to hold the turned image, its corners
+     * filled with background. Multiples of 90 are exact.
+     */
+    public function rotate(float $degrees, string $background = 'white'): static
+    {
+    }
+
+    /**
+     * One pixel's colour: red, green and blue from 0 to 255, alpha from 0 to 1; transparent black
+     * outside the image.
+     *
+     * @return array{r: int, g: int, b: int, a: float}
+     */
+    public function pixel(int $x, int $y): array
+    {
+    }
+
+    /** Sets one pixel to colour, not blended; nothing outside the image. */
+    public function setPixel(int $x, int $y, string $colour): static
+    {
+    }
+
+    /**
+     * Draws a line, antialiased, a pixel's centre on its whole coordinates: a 1 wide line along
+     * y = 95 fills row 95.
+     *
+     * @throws Exception For a width of 0 or less.
+     */
+    public function line(int|float $x1, int|float $y1, int|float $x2, int|float $y2, string $colour = 'black', float $width = 1): static
+    {
+    }
+
+    /** As a PNG, with alpha. */
+    public function png(): string
+    {
+    }
+
+    /** As a JPEG of quality 1 to 100, laid on white. */
+    public function jpeg(int $quality = 90): string
+    {
+    }
+
+    /** As a WebP of quality 1 to 100 (100 is lossless), with alpha. */
+    public function webp(int $quality = 90): string
+    {
+    }
+
+    /**
+     * Writes the file in the format its extension names (.png, .jpg/.jpeg, .webp, .bmp, .tif/.tiff);
+     * quality for JPEG and WebP (writeImage()).
+     *
+     * @throws Exception For another extension, or a file it can't write.
+     */
+    public function save(string $path, int $quality = 90): static
+    {
+    }
+
+    /** The image in format(), as echo writes it (Imagick's echo $image, getImageBlob()). */
+    public function __toString(): string
+    {
+    }
+}
+
 namespace SC\Excel;
 
 use SC\Exception;

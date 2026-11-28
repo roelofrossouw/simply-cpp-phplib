@@ -114,4 +114,5 @@ namespace sc::php {
     area word_area();
     area bankserv_area();
     area face_area();
+    area image_area();
 }

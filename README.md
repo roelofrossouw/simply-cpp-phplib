@@ -50,6 +50,14 @@ $svg = $qr->svg(30);                    // 30 mm square; svg() alone has a viewB
 $png = $qr->png(8);                     // 8 pixels a module, 1 bit a pixel
 $qr->version(); $qr->size(); $qr->dark($x, $y);           // and SC\QrCode::binary($bytes)
 
+// Images (sc-image): logos edited as with Imagick, without ImageMagick or Ghostscript; edits chain
+$logo = SC\Image::open($upload)->border('white', 10, 10)->trim(5000 / 65535);  // fuzz: Imagick's / 65535
+$logo->resize(776, 300, true);          // fitted inside, in proportion; 0 for one side follows the other
+SC\Image::blank(776, 300, 'white')->composite($logo, 776 - $logo->width(), 0)->save('logo.jpg');
+header('Content-Type: ' . $logo->mimeType()); echo $logo;   // in the format it was read in
+// and fromString(), gradient(), crop(), extent(), transparent(), opacity(), flip(), flop(), rotate(),
+// pixel(), setPixel(), line(), png(), jpeg(), webp(); JPEG, PNG, GIF, WebP, BMP, TIFF in, metadata never out
+
 // HTTP (sc-http): REST and SOAP calls, TLS checked, timeouts always, nothing in the logs
 $api = new SC\Rest('https://example.com/api/items');
 $body = $api->bearer($token)->timeout(10)->post(['name' => 'x'], ['page' => 2]);   // an array as JSON, then ?page=2
