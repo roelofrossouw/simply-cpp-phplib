@@ -115,4 +115,5 @@ namespace sc::php {
     area bankserv_area();
     area face_area();
     area image_area();
+    area video_tiler_area();
 }

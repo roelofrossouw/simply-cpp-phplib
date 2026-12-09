@@ -1,7 +1,7 @@
 # simply-cpp-phplib
 
 The `sc` PHP extension: simply-cpp's libraries for PHP, in the `SC` namespace. It's a thin
-wrapper: the work is done by the modules' shared libraries (sc-html2pdf, sc-pdflite, sc-office, sc-passkey, sc-bootstrap-email, sc-qrencode, sc-http, sc-mime, sc-image, sc-core),
+wrapper: the work is done by the modules' shared libraries (sc-html2pdf, sc-pdflite, sc-office, sc-passkey, sc-bootstrap-email, sc-qrencode, sc-http, sc-mime, sc-image (images and video), sc-core),
 which its package depends on. Apache-2.0, as everything it links is (no AGPL modules).
 
 ```php
@@ -57,6 +57,13 @@ SC\Image::blank(776, 300, 'white')->composite($logo, 776 - $logo->width(), 0)->s
 header('Content-Type: ' . $logo->mimeType()); echo $logo;   // in the format it was read in
 // and fromString(), gradient(), crop(), extent(), transparent(), opacity(), flip(), flop(), rotate(),
 // pixel(), setPixel(), line(), png(), jpeg(), webp(); JPEG, PNG, GIF, WebP, BMP, TIFF in, metadata never out
+
+// Dashcam videos tiled into one MP4 by when each was recorded (sc-image): H.264, no sound, plays in a browser
+$tiler = new SC\VideoTiler(['fps' => 15, 'time_limit' => 1800]);   // also 'cell' => [w, h], 'columns', 'labels', 'skip_idle'
+foreach (glob("$dir/*_F.MP4") as $file) $tiler->add($file, 'Front'); // start from the name (20261209_103015_F.MP4); one cell a camera
+$tiler->add("$dir/cabin.mp4", 'Cabin', '2026-12-09 10:30:00');      // or given ('Y-m-d H:i:s' or a Unix timestamp)
+$made = $tiler->write("$dir/trip.mp4");  // ['width', 'height', 'frames', 'seconds', 'start', 'end']; about a quarter of the footage's length
+SC\VideoTiler::startOf($file);           // '2026-12-09 10:30:15', or null
 
 // HTTP (sc-http): REST and SOAP calls, TLS checked, timeouts always, nothing in the logs
 $api = new SC\Rest('https://example.com/api/items');

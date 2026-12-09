@@ -1240,6 +1240,102 @@ final class Image implements \Stringable
     }
 }
 
+/**
+ * Several cameras' videos (a vehicle's dashcams: front, rear, cabin) tiled into one MP4 in a grid,
+ * lined up by when each was recorded, so what every camera saw at the same moment plays together
+ * (sc-image's sc::image::video_tiler). H.264, no sound, its index in front: a browser's <video>
+ * plays it while it downloads.
+ *
+ *     $tiler = new \SC\VideoTiler(['fps' => 15]);
+ *     foreach (glob("$dir/*_F.MP4") as $file) $tiler->add($file, 'Front');   // one cell per camera
+ *     foreach (glob("$dir/*_R.MP4") as $file) $tiler->add($file, 'Rear');
+ *     $tiler->add("$dir/cabin.mp4", 'Cabin', '2026-12-09 10:30:00');
+ *     $made = $tiler->write("$dir/trip.mp4");
+ *
+ * Files with the same camera name share a cell, one after the other. Each cell is labelled with the
+ * camera and the time it shows; a camera without video at a moment is black ("no video"); moments
+ * when no camera has video are skipped unless 'skip_idle' is false.
+ *
+ * Times are text, 'Y-m-d H:i:s' with '.v' milliseconds when there are any, as the cameras wrote
+ * them, without a time zone. A start may be given as that text (a 'T' between date and time is
+ * fine) or as a Unix timestamp.
+ *
+ * Tiling takes about a quarter of the footage's length (three 1080p cameras, 30 fps). It runs with
+ * PHP's max_execution_time paused and its own limit, 'time_limit' (seconds; 0 for none), else
+ * the ini setting sc.time_limit (300): give long footage a longer one, and tile outside a web
+ * request (a queue, the command line).
+ *
+ * @link https://github.com/roelofrossouw/simply-cpp/wiki/PHP
+ */
+final class VideoTiler
+{
+    /**
+     * @param array{fps?: int|float, cell?: array{0: int, 1: int}, columns?: int, labels?: bool, skip_idle?: bool, time_limit?: int|float} $options
+     *   fps: frames a second, 0 (the default) for the fastest input's, at most 30.
+     *   cell: [width, height] of each camera's cell; by default the largest input's shape with the
+     *   grid at most 1920 wide. Rounded down to even sizes.
+     *   columns: cells across, 0 (the default) for a grid as square as the cameras allow.
+     *   labels: the camera's name and time in each cell's corner (default true).
+     *   skip_idle: skip moments when no camera has video (default true).
+     *   time_limit: write()'s limit in seconds, 0 for none (default: sc.time_limit).
+     * @throws Exception For an option it doesn't know or a value out of range.
+     */
+    public function __construct(array $options = [])
+    {
+    }
+
+    /**
+     * Adds a video file for camera (the file's name without its extension when empty). Its start
+     * is start when given, else the date and time in its file name (20261209_103015_F.MP4,
+     * 2026_1209_103015, 261209-103015 and the like), else the MP4's own creation time.
+     *
+     * @throws Exception When there's no start time, the start isn't 'Y-m-d H:i:s', or the file
+     *   isn't a video.
+     */
+    public function add(string $file, string $camera = '', string|int|float|null $start = null): static
+    {
+    }
+
+    /** The cameras, in the order their cells are laid out (left to right, then down). */
+    public function cameras(): array
+    {
+    }
+
+    /**
+     * The earliest start of the files added, 'Y-m-d H:i:s'.
+     *
+     * @throws Exception When none were added.
+     */
+    public function start(): string
+    {
+    }
+
+    /**
+     * The latest end of the files added, 'Y-m-d H:i:s'.
+     *
+     * @throws Exception When none were added.
+     */
+    public function end(): string
+    {
+    }
+
+    /**
+     * Writes the tiled video (an .mp4) and says what it made.
+     *
+     * @return array{width: int, height: int, frames: int, seconds: float, start: string, end: string}
+     * @throws Exception When none were added, past the time limit, or when writing fails; nothing is
+     *   left at file then.
+     */
+    public function write(string $file): array
+    {
+    }
+
+    /** When a video was recorded, from its file name or the MP4 itself; null when neither says. */
+    public static function startOf(string $file): ?string
+    {
+    }
+}
+
 namespace SC\Excel;
 
 use SC\Exception;

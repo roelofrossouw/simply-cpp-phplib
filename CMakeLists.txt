@@ -24,7 +24,7 @@ find_or_install_package(sc-core simply-cpp-dev simply-cpp 4.0.0)
 # SC\Rest: sc::http::client (sc-http 1.1.0: queries, forms, multipart, client keys with a passphrase, redirects,
 # idle limits, curl's error numbers, compressed answers).
 find_or_install_package(sc-http simply-cpp-http-dev simply-cpp-http 4.0.0)
-find_or_install_package(sc-image simply-cpp-image-dev simply-cpp-image 7.1.0) # 7.1.0: sc::image::raster (SC\Image)
+find_or_install_package(sc-image simply-cpp-image-dev simply-cpp-image 7.2.1) # 7.1.0: sc::image::raster (SC\Image); 7.2.1: sc::image::video_tiler (SC\VideoTiler), a stopped write leaves nothing
 find_or_install_package(sc-html2pdf simply-cpp-html2pdf-dev simply-cpp-html2pdf 3.1.2) # 3.1.0 grew sc::html2pdf::options (toc_headings, keep_with_next, repeat_table_headers): built against 3.0.x it crashes on 3.1 (2026-11-25 PHP-FPM SIGSEGV on apache1-3); # 1.6.7: exports only its own code (its sc-pdflite copy took over libsc-pdflite's); 1.6.0: the check SC\Html2Pdf's time limit uses; 1.6.1: #section# images; 1.6.2: images in table cells sized as shown; 1.6.4: one-sided borders without hairlines in Adobe Reader
 # SC\Pdf: existing PDFs read, merged, decorated and protected.
 find_or_install_package(sc-pdflite simply-cpp-pdflite-dev simply-cpp-pdflite 6.0.0)
@@ -76,7 +76,7 @@ message(STATUS "Building for PHP ${SC_PHPLIB_PHP_VERSION} (module API ${SC_PHPLI
 # sc.so, loaded by PHP with dlopen(): no "lib" prefix, no link against PHP (its symbols resolve at
 # load time; macOS needs that said). It links the modules' shared libraries themselves, not their
 # CMake targets, which would also bring the static libraries under them into it.
-add_library(sc MODULE src/sc_php.cpp src/base64.cpp src/svg.cpp src/html2pdf.cpp src/pdf.cpp src/excel.cpp src/passkey.cpp src/bootstrap_email.cpp src/qr_code.cpp src/rest.cpp src/mail.cpp src/word.cpp src/bankserv.cpp src/face.cpp src/image.cpp src/native_time.cpp src/php_glue.h)
+add_library(sc MODULE src/sc_php.cpp src/base64.cpp src/svg.cpp src/html2pdf.cpp src/pdf.cpp src/excel.cpp src/passkey.cpp src/bootstrap_email.cpp src/qr_code.cpp src/rest.cpp src/mail.cpp src/word.cpp src/bankserv.cpp src/face.cpp src/image.cpp src/video_tiler.cpp src/native_time.cpp src/php_glue.h)
 target_compile_options(sc PRIVATE ${SC_PHPLIB_PHP_INCLUDES})
 target_compile_definitions(sc PRIVATE SC_PHPLIB_VERSION="${SC_VERSION}")
 foreach (module sc-core sc-http sc-image sc-html2pdf sc-pdflite sc-office sc-passkey sc-bootstrap-email sc-qrencode sc-mime sc-bankserv)
@@ -131,5 +131,5 @@ set(CPACK_DEBIAN_RUNTIME_PACKAGE_CONFLICTS "html2pdf-php")
 # The modules' packages are named, not left to dpkg-shlibdeps: on a build server the libraries it
 # links are the deploys' own copies in /usr/local/lib, which no package owns.
 package_sc_module(DEPENDS "phpapi-${SC_PHPLIB_PHP_API}" "php${SC_PHPLIB_PHP_MINOR}-common"
-        "simply-cpp (>= 4.0.0~)" "simply-cpp-http (>= 4.0.0~)" "simply-cpp-image (>= 7.1.0~)" "simply-cpp-html2pdf (>= 3.1.2~)" "simply-cpp-pdflite (>= 6.0.0~)" "simply-cpp-office (>= 4.0.0~)" "simply-cpp-passkey (>= 4.0.0~)" "simply-cpp-passkey-tools (>= 2.0.0~)"
+        "simply-cpp (>= 4.0.0~)" "simply-cpp-http (>= 4.0.0~)" "simply-cpp-image (>= 7.2.1~)" "simply-cpp-html2pdf (>= 3.1.2~)" "simply-cpp-pdflite (>= 6.0.0~)" "simply-cpp-office (>= 4.0.0~)" "simply-cpp-passkey (>= 4.0.0~)" "simply-cpp-passkey-tools (>= 2.0.0~)"
         "simply-cpp-bootstrap-email (>= 4.0.0~)" "simply-cpp-qrencode (>= 5.0.0~)" "simply-cpp-mime (>= 4.0.0~)" "simply-cpp-bankserv (>= 4.0.0~)")
