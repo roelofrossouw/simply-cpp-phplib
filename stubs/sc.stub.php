@@ -1336,6 +1336,55 @@ final class VideoTiler
     }
 }
 
+/**
+ * XML as JSON (sc-web's sc::web::xml_to_json), the converter sc-pglib's sc_xml_to_jsonb() uses: a reply
+ * converted here and one stored in the database and converted there are the same bytes.
+ *
+ * - A SOAP Envelope (1.1 or 1.2) gives its Body's value; any other document is {"Root": value}.
+ * - Namespace prefixes go ("a:Name" is "Name"), and xmlns declarations too.
+ * - An element with only text is that text, a string ("04012345" keeps its zero); empty (or only white
+ *   space) or i:nil="true", it's null.
+ * - Otherwise an object: "@name" for each attribute, each child element in the order it first appears
+ *   (an array when repeated), then "#text" for text beside elements.
+ *
+ *     $json = \SC\Xml::toJson($reply);   // {"GetVehicleInfoResponse":{"GetVehicleInfoResult":{...}}}
+ *     $value = \SC\Xml::toArray($reply, ['root' => 'VehicleValue', 'arrays' => ['VehicleValue']]);
+ *
+ * Options:
+ * - soap (true): an Envelope gives its Body's value; false: the Envelope as it is.
+ * - root (''): start at the first element with this name, at any depth: its value, null when there's none.
+ * - arrays ([]): elements that are always arrays, even when there's one.
+ * - types (false): true/false and plain numbers (-?(0|[1-9][0-9]*)(.[0-9]+)?) as JSON's.
+ * - prefixes (false): keep namespace prefixes.
+ * - encoding (''): the text's encoding, whatever its declaration says; '' as declared, else UTF-8.
+ * - on_error ('error'): 'null' gives null for XML that can't be read instead of an Exception.
+ *
+ * @link https://github.com/roelofrossouw/simply-cpp/wiki/PHP
+ */
+final class Xml
+{
+    /**
+     * The document as compact JSON text: no white space, keys in a fixed order, numbers as written.
+     *
+     * @param array{soap?: bool, root?: ?string, arrays?: string|string[], types?: bool, prefixes?: bool, encoding?: ?string, on_error?: 'error'|'null'} $options
+     * @throws Exception When the XML isn't well-formed (unless on_error is 'null'), or an option is wrong.
+     */
+    public static function toJson(string $xml, array $options = []): ?string
+    {
+    }
+
+    /**
+     * As json_decode(Xml::toJson($xml, $options), true): arrays, strings and nulls (numbers and booleans
+     * with types).
+     *
+     * @param array{soap?: bool, root?: ?string, arrays?: string|string[], types?: bool, prefixes?: bool, encoding?: ?string, on_error?: 'error'|'null'} $options
+     * @throws Exception When the XML isn't well-formed (unless on_error is 'null'), or an option is wrong.
+     */
+    public static function toArray(string $xml, array $options = []): mixed
+    {
+    }
+}
+
 namespace SC\Excel;
 
 use SC\Exception;

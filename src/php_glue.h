@@ -116,4 +116,5 @@ namespace sc::php {
     area face_area();
     area image_area();
     area video_tiler_area();
+    area xml_area();
 }

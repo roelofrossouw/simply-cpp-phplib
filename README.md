@@ -1,7 +1,7 @@
 # simply-cpp-phplib
 
 The `sc` PHP extension: simply-cpp's libraries for PHP, in the `SC` namespace. It's a thin
-wrapper: the work is done by the modules' shared libraries (sc-html2pdf, sc-pdflite, sc-office, sc-passkey, sc-bootstrap-email, sc-qrencode, sc-http, sc-mime, sc-image (images and video), sc-core),
+wrapper: the work is done by the modules' shared libraries (sc-html2pdf, sc-pdflite, sc-office, sc-passkey, sc-bootstrap-email, sc-qrencode, sc-http, sc-mime, sc-image (images and video), sc-web, sc-core),
 which its package depends on. Apache-2.0, as everything it links is (no AGPL modules).
 
 ```php
@@ -119,6 +119,13 @@ $prices = SC\Csv::open('prices.csv');   // , or ; found; or ::fromString($text),
 $total = $prices['B2']->value;          // a plain number reads as a number, TRUE/FALSE as a bool
 $sheet = SC\Csv::create();              // an empty sheet to fill
 SC\Csv::save($out['Prices'], '/tmp/prices.csv');  // any sheet's values; or ::output($sheet)
+
+// XML as JSON (sc-web), byte for byte what sc-pglib's sc_xml_to_jsonb() gives for the same reply
+$json = SC\Xml::toJson($reply);         // SOAP: the Body's value; prefixes gone; "04012345" stays a string
+// {"GetVehicleInfoResponse":{"GetVehicleInfoResult":{"ApplicationID":"...","ErrorMessage":null,...}}}
+$data = SC\Xml::toArray($reply, ['root' => 'VehicleValueInfo', 'arrays' => ['VehicleValue']]);  // as json_decode(..., true)
+// options: soap, root, arrays, types (numbers and booleans as JSON's), prefixes, encoding, on_error ('null': null, not an exception)
+// attributes are "@name", text beside elements "#text", repeated elements arrays, i:nil and empty ones null
 
 $png = SC\svg_to_png($svg, 800);        // 800 wide; width and height 0 (the default): its own size
 SC\base64_encode($bytes);               // SC\base64_decode() throws for text that isn't base64
