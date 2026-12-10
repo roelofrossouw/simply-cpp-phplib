@@ -1370,6 +1370,18 @@ final class VideoTiler
  * - nested_xml (false): an element's text that is an XML document becomes its JSON (same options, not root).
  * - string_keys ([]): key patterns never typed.
  *
+ * Shape (1.34). Key patterns also take paths: 'Vehicle/Owner' (an Owner key in a Vehicle key, any depth),
+ * '/R/Id' (from the top); root takes element paths the same way ('Result/response').
+ * - root_fallback (false): root not there: the whole document instead of null.
+ * - keep_keys ([]): only keys these patterns match, and what holds them.
+ * - unwrap ([]): {"Vehicles":{"Vehicle":[...]}} is {"Vehicles":[...]} for wrappers these patterns match.
+ * - rename ([]): ['pattern' => 'new key', ...]; other patterns still see the old names.
+ * - attribute_prefix ('@'), text_key ('#text'), attributes (true).
+ * - date_only (false): 2024-05-01T00:00:00 (with .000, Z or +02:00) is 2024-05-01.
+ * - pretty (false): indented, as JSON_PRETTY_PRINT.
+ * - max_bytes, max_depth (0: none): larger or deeper is an error (on_error applies).
+ * - null_result ('json'): 'null' gives null where the JSON is null (nothing left, no root).
+ *
  * @link https://github.com/roelofrossouw/simply-cpp/wiki/PHP
  */
 final class Xml
@@ -1377,7 +1389,7 @@ final class Xml
     /**
      * The document as compact JSON text: no white space, keys in a fixed order, numbers as written.
      *
-     * @param array{soap?: bool, root?: ?string, arrays?: string|string[], types?: bool|string|string[], prefixes?: bool, encoding?: ?string, on_error?: 'error'|'null', strip_empty?: bool, drop_keys?: string|string[], drop_values?: string|string[], null_values?: string|string[], trim?: bool, nested_xml?: bool, string_keys?: string|string[]} $options
+     * @param array{soap?: bool, root?: ?string, arrays?: string|string[], types?: bool|string|string[], prefixes?: bool, encoding?: ?string, on_error?: 'error'|'null', strip_empty?: bool, drop_keys?: string|string[], drop_values?: string|string[], null_values?: string|string[], trim?: bool, nested_xml?: bool, string_keys?: string|string[], root_fallback?: bool, keep_keys?: string|string[], unwrap?: string|string[], rename?: array<string, string>, attribute_prefix?: string, text_key?: string, attributes?: bool, date_only?: bool, pretty?: bool, max_bytes?: int, max_depth?: int, null_result?: 'json'|'null'} $options
      * @throws Exception When the XML isn't well-formed (unless on_error is 'null'), or an option is wrong.
      */
     public static function toJson(string $xml, array $options = []): ?string
@@ -1388,10 +1400,52 @@ final class Xml
      * As json_decode(Xml::toJson($xml, $options), true): arrays, strings and nulls (numbers and booleans
      * with types).
      *
-     * @param array{soap?: bool, root?: ?string, arrays?: string|string[], types?: bool|string|string[], prefixes?: bool, encoding?: ?string, on_error?: 'error'|'null', strip_empty?: bool, drop_keys?: string|string[], drop_values?: string|string[], null_values?: string|string[], trim?: bool, nested_xml?: bool, string_keys?: string|string[]} $options
+     * @param array{soap?: bool, root?: ?string, arrays?: string|string[], types?: bool|string|string[], prefixes?: bool, encoding?: ?string, on_error?: 'error'|'null', strip_empty?: bool, drop_keys?: string|string[], drop_values?: string|string[], null_values?: string|string[], trim?: bool, nested_xml?: bool, string_keys?: string|string[], root_fallback?: bool, keep_keys?: string|string[], unwrap?: string|string[], rename?: array<string, string>, attribute_prefix?: string, text_key?: string, attributes?: bool, date_only?: bool, pretty?: bool, max_bytes?: int, max_depth?: int, null_result?: 'json'|'null'} $options
      * @throws Exception When the XML isn't well-formed (unless on_error is 'null'), or an option is wrong.
      */
     public static function toArray(string $xml, array $options = []): mixed
+    {
+    }
+
+    /**
+     * Each element $element names (a name or a path; not looking inside one found), in document order, as
+     * toArray() has its value; with strip_empty, values that come out null are left out. (1.34)
+     *
+     * @param array $options As toArray()'s, without root and root_fallback.
+     * @return ?array Null for XML on_error 'null' skips.
+     * @throws Exception When the XML isn't well-formed (unless on_error is 'null'), or an option is wrong.
+     */
+    public static function rows(string $xml, string $element, array $options = []): ?array
+    {
+    }
+
+    /**
+     * Whether the text is well-formed XML with a root element ('' encoding: as declared). (1.34)
+     */
+    public static function isXml(string $text, string $encoding = ''): bool
+    {
+    }
+
+    /**
+     * Data as XML, the way toArray() reads it back: keys elements in order, '@name' attributes, '#text' text,
+     * lists repeated elements, null an empty element, numbers as json_encode() writes them. (1.34)
+     *
+     * @param array{root?: string, soap?: bool, namespace?: string, declaration?: bool, nil?: bool, attribute_prefix?: string, text_key?: string, pretty?: bool, on_error?: 'error'|'null'} $options
+     *   root: the root element's name (else $data has one key, which is); soap: in a SOAP 1.1 Envelope's Body;
+     *   namespace: xmlns on the top element(s); declaration (true): <?xml ...?> first; nil: null as xsi:nil="true".
+     * @throws Exception For a key that isn't an XML name, a list directly in a list, or text XML can't hold.
+     */
+    public static function fromArray(mixed $data, array $options = []): ?string
+    {
+    }
+
+    /**
+     * JSON text as XML, as fromArray(); decimals keep the digits they were written with (2.50). (1.34)
+     *
+     * @param array{root?: string, soap?: bool, namespace?: string, declaration?: bool, nil?: bool, attribute_prefix?: string, text_key?: string, pretty?: bool, on_error?: 'error'|'null'} $options
+     * @throws Exception For text that isn't JSON, and as fromArray().
+     */
+    public static function fromJson(string $json, array $options = []): ?string
     {
     }
 }

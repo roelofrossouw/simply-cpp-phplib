@@ -34,6 +34,32 @@ check(SC\Xml::toJson($clean, ['types' => ['Mass', 'p']])
       === '{"R":{"Date":"0001-01-01T00:00:00","DateFieldSpecified":"false","Make":{"@type":"t","#text":" X "},"Opt":null,"Mass":1500,"Id":"0401","Dash":"-","Items":{"Item":[{"Code":null},{"Code":"A"}]},"Doc":"<v><p>1</p></v>"}}', 'types as a list of keys');
 check(SC\Xml::toArray('<a><b/></a>', ['strip_empty' => true]) === null, 'nothing left is null');
 check(throws(fn() => SC\Xml::toJson('<a/>', ['drop_keys' => 1])), 'a list must be strings');
+// 1.34: shapes, rows, a well-formed check, JSON as XML (the same as sc-pglib's checks)
+$shape = '<r><Vehicles><Vehicle n="1"><Make>A</Make><Date>2024-05-01T00:00:00</Date><Id>01</Id></Vehicle><Vehicle n="2"><Make>B</Make></Vehicle></Vehicles><Other><Make>C</Make></Other></r>';
+check(SC\Xml::toJson($shape, ['unwrap' => 'Vehicles', 'rename' => ['Vehicles' => 'cars'], 'attribute_prefix' => '_', 'date_only' => true])
+      === '{"r":{"cars":[{"_n":"1","Make":"A","Date":"2024-05-01","Id":"01"},{"_n":"2","Make":"B"}],"Other":{"Make":"C"}}}', 'unwrap, rename, attribute_prefix, date_only');
+check(SC\Xml::toJson($shape, ['keep_keys' => ['Vehicle/Make']]) === '{"r":{"Vehicles":{"Vehicle":[{"Make":"A"},{"Make":"B"}]}}}', 'keep_keys with a path');
+check(SC\Xml::toJson($shape, ['root' => 'r/Other']) === '{"Make":"C"}', 'root as a path');
+check(SC\Xml::toJson($shape, ['root' => 'missing', 'root_fallback' => true]) === SC\Xml::toJson($shape), 'root_fallback');
+check(SC\Xml::toJson('<a><b/></a>', ['strip_empty' => true, 'null_result' => 'null']) === null, "null_result 'null'");
+check(SC\Xml::toJson('<a><b/></a>', ['strip_empty' => true]) === 'null', "null_result 'json'");
+check(throws(fn() => SC\Xml::toJson('<a>1</a>', ['max_bytes' => 5])), 'max_bytes');
+check(SC\Xml::toJson('<a><b><c/></b></a>', ['max_depth' => 2, 'on_error' => 'null']) === null, 'max_depth');
+check(SC\Xml::toJson('<a>1</a>', ['pretty' => true]) === "{\n    \"a\": \"1\"\n}", 'pretty');
+check(SC\Xml::toJson('<a x="1"><b>2</b></a>', ['attributes' => false, 'text_key' => 'v']) === '{"a":{"b":"2"}}', 'attributes off');
+check(SC\Xml::rows('<Doc><Tx><Id>1</Id><Sts>ACCP</Sts></Tx><Tx><Id>2</Id><Sts/></Tx></Doc>', 'Tx', ['strip_empty' => true]) === [['Id' => '1', 'Sts' => 'ACCP'], ['Id' => '2']], 'rows');
+check(SC\Xml::rows('<Doc><Tx/></Doc>', 'Missing') === [], 'no rows');
+check(SC\Xml::rows('not xml', 'Tx', ['on_error' => 'null']) === null, "rows on_error 'null'");
+check(throws(fn() => SC\Xml::rows('<a/>', 'a', ['root' => 'a'])), 'rows take no root');
+check(SC\Xml::isXml('<a/>') && !SC\Xml::isXml('error code: 522') && !SC\Xml::isXml('<html><br></html>') && !SC\Xml::isXml('false'), 'isXml');
+check(SC\Xml::fromJson('{"a": {"@x": "1", "b": [2.50, null], "c": "t"}}', ['declaration' => false]) === '<a x="1"><b>2.50</b><b/><c>t</c></a>', 'fromJson');
+check(SC\Xml::fromArray(['Get' => ['Id' => '04']], ['soap' => true, 'namespace' => 'urn:x'])
+      === '<?xml version="1.0" encoding="UTF-8"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Get xmlns="urn:x"><Id>04</Id></Get></soap:Body></soap:Envelope>', 'fromArray in SOAP');
+check(SC\Xml::fromArray(['a' => ['n' => 2.5, 'm' => 3.0, 'k' => 7, 'y' => true, 's' => 'é/x']], ['declaration' => false]) === '<a><n>2.5</n><m>3.0</m><k>7</k><y>true</y><s>é/x</s></a>', 'fromArray: numbers, booleans, UTF-8');
+check(throws(fn() => SC\Xml::fromArray(['a' => 1, 'b' => 2])), 'fromArray: one root');
+check(SC\Xml::fromArray(['a' => 1, 'b' => 2], ['on_error' => 'null']) === null, "fromArray on_error 'null'");
+check(throws(fn() => SC\Xml::fromArray(['a' => "\xff"])), 'fromArray: not UTF-8');
+check(SC\Xml::toArray(SC\Xml::fromArray(['a' => ['b' => ['1', '2']]])) === ['a' => ['b' => ['1', '2']]], 'a round trip');
 check(throws(fn() => SC\Xml::toJson('<a/>', ['types' => 1])), 'a flag must be a bool');
 check(throws(fn() => SC\Xml::toJson('<a/>', ['arrays' => [1]])), 'arrays must be names');
 check(throws(fn() => SC\Xml::toJson('<a/>', ['on_error' => 'skip'])), 'on_error must be error or null');

@@ -127,6 +127,12 @@ $data = SC\Xml::toArray($reply, ['root' => 'VehicleValueInfo', 'arrays' => ['Veh
 // options: soap, root, arrays, types (numbers and booleans as JSON's), prefixes, encoding, on_error ('null': null, not an exception)
 // cleaning (1.33): strip_empty, drop_keys (['*FieldSpecified', '@type']), drop_values, null_values, trim, nested_xml,
 // types as a list of keys, string_keys; as sc-pglib's sc_xml_to_jsonb() options
+// shapes (1.34): root as a path ('Result/response'), root_fallback, keep_keys, unwrap, rename, attribute_prefix,
+// text_key, attributes, date_only, pretty, max_bytes, max_depth, null_result ('null': null for a JSON null)
+$rows = SC\Xml::rows($report, 'TxInfAndSts', ['strip_empty' => true]);   // one array per element
+SC\Xml::isXml($text);                                                    // well-formed XML?
+$xml = SC\Xml::fromArray(['GetInfo' => ['Id' => '04']], ['soap' => true, 'namespace' => 'http://tempuri.org/']);
+// fromJson($json, ...) the same from JSON text; options root, soap, namespace, declaration, nil, attribute_prefix, text_key, pretty, on_error
 // attributes are "@name", text beside elements "#text", repeated elements arrays, i:nil and empty ones null
 
 $png = SC\svg_to_png($svg, 800);        // 800 wide; width and height 0 (the default): its own size
