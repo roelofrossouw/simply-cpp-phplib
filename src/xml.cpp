@@ -7,13 +7,19 @@
 //     $rows = SC\Xml::rows($report, 'TxInfAndSts');        // one array per element (1.34)
 //     SC\Xml::isXml($text);                                // well-formed? (1.34)
 //     $xml = SC\Xml::fromArray(['GetInfo' => ['Id' => '04']], ['soap' => true]);   // (1.34)
+//     $vin = SC\Xml::value($reply, 'Result/VinOrChassis', ['trim' => true]);        // one text (1.35)
+//     $keys = SC\Xml::keys($reply);         // [['path' => '/R/Id', 'type' => 'string', 'count' => 1], ...] (1.35)
 //
 // Options, by sc::web::xml_json_options' names: soap, root, arrays, types, prefixes, encoding;
 // xml_json_filter's (1.33): strip_empty, drop_keys, drop_values, null_values, trim, nested_xml,
 // string_keys, types as a list of keys; xml_json_shape's (1.34): root_fallback, keep_keys, unwrap,
-// rename, attribute_prefix, text_key, attributes, date_only, pretty, max_bytes, max_depth; null_result
-// ('json': the text "null"; 'null': PHP null); and on_error, 'error' (the default: an SC\Exception)
-// or 'null'. fromArray/fromJson take json_xml_options': root, soap, namespace, declaration, nil,
+// rename, attribute_prefix, text_key, attributes, date_only, pretty, max_bytes, max_depth;
+// xml_json_extra's (1.35): nocase, boolean_values (['Y' => true, ...]), boolean_keys, number_format,
+// number_keys, sort_keys; null_result ('json': the text "null"; 'null': PHP null); and on_error,
+// 'error' (the default: an SC\Exception), 'null', or 'message' (toJson, toArray and rows, 1.35:
+// {"error": "why"} in place of the value, or as the one row). value() takes nocase, trim,
+// null_values, encoding and on_error ('error' or 'null'); keys() what toJson does but null_result
+// and on_error 'message'. fromArray/fromJson take json_xml_options': root, soap, namespace, declaration, nil,
 // attribute_prefix, text_key, pretty. Static methods: nothing is kept between calls.
 
 #include "php_glue.h"
@@ -26,19 +32,22 @@ extern "C" {
 
 #include <sc/web/xml_json.h>
 
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 namespace {
-    enum class kind { xml, rows, json_xml };
+    enum class kind { xml, rows, json_xml, value, keys };
 
     struct settings {
         sc::web::xml_json_options options;
         sc::web::xml_json_filter filter;
         sc::web::xml_json_shape shape;
+        sc::web::xml_json_extra extra;
         sc::web::json_xml_options to_xml;
         bool null_on_error = false;
+        bool message_on_error = false;
         bool null_result = false;
     };
 
@@ -46,8 +55,9 @@ namespace {
     settings read_settings(HashTable *options, const kind what) {
         settings s;
         if (!options) return s;
-        const bool xml = what != kind::json_xml;
+        const bool xml = what == kind::xml || what == kind::rows || what == kind::keys;
         const bool to_xml = what == kind::json_xml;
+        const bool value_options = xml || what == kind::value;
         zend_string *key;
         zval *value;
         ZEND_HASH_FOREACH_STR_KEY_VAL(options, key, value) {
@@ -85,8 +95,35 @@ namespace {
             if (name == "on_error") {
                 std::string mode;
                 text(mode);
-                if (mode != "error" && mode != "null") throw std::invalid_argument{R"(SC\Xml: on_error must be 'error' or 'null')"};
+                const bool message = what == kind::xml || what == kind::rows;
+                if (mode != "error" && mode != "null" && (!message || mode != "message"))
+                    throw std::invalid_argument{message ? R"(SC\Xml: on_error must be 'error', 'null' or 'message')" : R"(SC\Xml: on_error must be 'error' or 'null')"};
                 s.null_on_error = mode == "null";
+                s.message_on_error = mode == "message";
+            } else if (value_options && name == "nocase") {
+                flag(s.extra.nocase);
+            } else if (xml && name == "boolean_values") {
+                if (Z_TYPE_P(value) != IS_ARRAY) throw std::invalid_argument{"SC\\Xml: boolean_values must be an array: ['Y' => true, 'N' => false, ...]"};
+                s.extra.boolean_values.clear();
+                zend_string *written;
+                zend_ulong number;
+                zval *truth;
+                ZEND_HASH_FOREACH_KEY_VAL(Z_ARRVAL_P(value), number, written, truth) {
+                    ZVAL_DEREF(truth);
+                    if (Z_TYPE_P(truth) != IS_TRUE && Z_TYPE_P(truth) != IS_FALSE) throw std::invalid_argument{"SC\\Xml: boolean_values' values must be true or false"};
+                    // PHP keeps a key such as '1' as the number 1
+                    s.extra.boolean_values.emplace_back(written ? std::string{sc::php::view(written)} : std::to_string(static_cast<zend_long>(number)), Z_TYPE_P(truth) == IS_TRUE);
+                } ZEND_HASH_FOREACH_END();
+            } else if (xml && name == "boolean_keys") {
+                list(s.extra.boolean_keys);
+            } else if (xml && name == "number_format") {
+                text(s.extra.number_format);
+                if (!s.extra.number_format.empty() && s.extra.number_format != "za" && s.extra.number_format != "en")
+                    throw std::invalid_argument{"SC\\Xml: number_format must be 'za' or 'en'"};
+            } else if (xml && name == "number_keys") {
+                list(s.extra.number_keys);
+            } else if (xml && name == "sort_keys") {
+                flag(s.extra.sort_keys);
             } else if (what == kind::xml && name == "null_result") {
                 std::string mode;
                 text(mode);
@@ -102,7 +139,7 @@ namespace {
                 list(s.filter.string_keys);
             } else if (xml && name == "strip_empty") {
                 flag(s.filter.strip_empty);
-            } else if (xml && name == "trim") {
+            } else if (value_options && name == "trim") {
                 flag(s.filter.trim);
             } else if (xml && name == "nested_xml") {
                 flag(s.filter.nested_xml);
@@ -110,7 +147,7 @@ namespace {
                 list(s.filter.drop_keys);
             } else if (xml && name == "drop_values") {
                 list(s.filter.drop_values);
-            } else if (xml && name == "null_values") {
+            } else if (value_options && name == "null_values") {
                 list(s.filter.null_values);
             } else if (xml && name == "prefixes") {
                 flag(s.options.prefixes);
@@ -118,7 +155,7 @@ namespace {
                 text(s.options.root);
             } else if (what == kind::xml && name == "root_fallback") {
                 flag(s.shape.root_fallback);
-            } else if (xml && name == "encoding") {
+            } else if (value_options && name == "encoding") {
                 text(s.options.encoding);
             } else if (xml && name == "arrays") {
                 list(s.options.arrays);
@@ -135,16 +172,16 @@ namespace {
                     if (!pattern || Z_TYPE_P(renamed) != IS_STRING) throw std::invalid_argument{"SC\\Xml: rename maps patterns to new names (strings)"};
                     s.shape.rename.emplace_back(sc::php::view(pattern), sc::php::view(Z_STR_P(renamed)));
                 } ZEND_HASH_FOREACH_END();
-            } else if (name == "attribute_prefix") {
+            } else if ((xml || to_xml) && name == "attribute_prefix") {
                 text(xml ? s.shape.attribute_prefix : s.to_xml.attribute_prefix);
-            } else if (name == "text_key") {
+            } else if ((xml || to_xml) && name == "text_key") {
                 text(xml ? s.shape.text_key : s.to_xml.text_key);
                 if ((xml ? s.shape.text_key : s.to_xml.text_key).empty()) throw std::invalid_argument{"SC\\Xml: text_key can't be empty"};
             } else if (xml && name == "attributes") {
                 flag(s.shape.attributes);
             } else if (xml && name == "date_only") {
                 flag(s.shape.date_only);
-            } else if (name == "pretty") {
+            } else if ((xml || to_xml) && name == "pretty") {
                 flag(xml ? s.shape.pretty : s.to_xml.pretty);
             } else if (xml && name == "max_bytes") {
                 count(s.shape.max_bytes);
@@ -171,11 +208,13 @@ namespace {
     bool convert(const zend_string *xml, HashTable *options, std::string &json) {
         const settings s = read_settings(options, kind::xml);
         try {
-            json = sc::web::xml_to_json(sc::php::view(xml), s.options, s.filter, s.shape);
+            json = sc::web::xml_to_json(sc::php::view(xml), s.options, s.filter, s.shape, s.extra);
             return !(s.null_result && json == "null");
-        } catch (const sc::web::error &) {
+        } catch (const sc::web::error &problem) {
             if (s.null_on_error) return false;
-            throw;
+            if (!s.message_on_error) throw;
+            json = sc::web::xml_json_error(problem.what());
+            return true;
         }
     }
 
@@ -204,6 +243,17 @@ namespace {
     ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_rows, 0, 2, IS_ARRAY, 1)
         ZEND_ARG_TYPE_INFO(0, xml, IS_STRING, 0)
         ZEND_ARG_TYPE_INFO(0, element, IS_STRING, 0)
+        ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, options, IS_ARRAY, 0, "[]")
+    ZEND_END_ARG_INFO()
+
+    ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_value, 0, 2, IS_STRING, 1)
+        ZEND_ARG_TYPE_INFO(0, xml, IS_STRING, 0)
+        ZEND_ARG_TYPE_INFO(0, path, IS_STRING, 0)
+        ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, options, IS_ARRAY, 0, "[]")
+    ZEND_END_ARG_INFO()
+
+    ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_keys, 0, 1, IS_ARRAY, 1)
+        ZEND_ARG_TYPE_INFO(0, xml, IS_STRING, 0)
         ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, options, IS_ARRAY, 0, "[]")
     ZEND_END_ARG_INFO()
 
@@ -271,10 +321,14 @@ namespace {
         sc::php::guarded([&] {
             const settings s = read_settings(options, kind::rows);
             try {
-                rows = sc::web::xml_to_json_rows(sc::php::view(xml), sc::php::view(element), s.options, s.filter, s.shape);
+                rows = sc::web::xml_to_json_rows(sc::php::view(xml), sc::php::view(element), s.options, s.filter, s.shape, s.extra);
                 converted = true;
-            } catch (const sc::web::error &) {
-                if (!s.null_on_error) throw;
+            } catch (const sc::web::error &problem) {
+                if (!s.null_on_error && !s.message_on_error) throw;
+                if (s.message_on_error) {
+                    rows.assign(1, sc::web::xml_json_error(problem.what()));
+                    converted = true;
+                }
             }
         });
         if (EG(exception)) RETURN_THROWS();
@@ -286,6 +340,65 @@ namespace {
                 zval_ptr_dtor(return_value);
                 RETURN_THROWS();
             }
+            add_next_index_zval(return_value, &item);
+        }
+    }
+
+    // The text of the first element (or attribute) path names; null when it's empty, nil, not there,
+    // or what on_error 'null' skips.
+    ZEND_NAMED_FUNCTION(xml_value) {
+        zend_string *xml = nullptr;
+        zend_string *path = nullptr;
+        HashTable *options = nullptr;
+        ZEND_PARSE_PARAMETERS_START(2, 3)
+            Z_PARAM_STR(xml)
+            Z_PARAM_STR(path)
+            Z_PARAM_OPTIONAL
+            Z_PARAM_ARRAY_HT(options)
+        ZEND_PARSE_PARAMETERS_END();
+        std::optional<std::string> found;
+        sc::php::guarded([&] {
+            const settings s = read_settings(options, kind::value);
+            try {
+                found = sc::web::xml_value(sc::php::view(xml), sc::php::view(path), s.options, s.filter, s.extra);
+            } catch (const sc::web::error &) {
+                if (!s.null_on_error) throw;
+            }
+        });
+        if (EG(exception)) RETURN_THROWS();
+        if (!found) RETURN_NULL();
+        RETURN_STRINGL(found->data(), found->size());
+    }
+
+    // [['path' => '/R/Id', 'type' => 'string', 'count' => 1], ...]; null for what on_error 'null' skips.
+    ZEND_NAMED_FUNCTION(xml_keys) {
+        zend_string *xml = nullptr;
+        HashTable *options = nullptr;
+        ZEND_PARSE_PARAMETERS_START(1, 2)
+            Z_PARAM_STR(xml)
+            Z_PARAM_OPTIONAL
+            Z_PARAM_ARRAY_HT(options)
+        ZEND_PARSE_PARAMETERS_END();
+        std::vector<sc::web::xml_json_key> keys;
+        bool converted = false;
+        sc::php::guarded([&] {
+            const settings s = read_settings(options, kind::keys);
+            try {
+                keys = sc::web::xml_json_keys(sc::php::view(xml), s.options, s.filter, s.shape, s.extra);
+                converted = true;
+            } catch (const sc::web::error &) {
+                if (!s.null_on_error) throw;
+            }
+        });
+        if (EG(exception)) RETURN_THROWS();
+        if (!converted) RETURN_NULL();
+        array_init_size(return_value, static_cast<uint32_t>(keys.size()));
+        for (const auto &key: keys) {
+            zval item;
+            array_init_size(&item, 3);
+            add_assoc_stringl(&item, "path", key.path.data(), key.path.size());
+            add_assoc_stringl(&item, "type", key.type.data(), key.type.size());
+            add_assoc_long(&item, "count", static_cast<zend_long>(key.count));
             add_next_index_zval(return_value, &item);
         }
     }
@@ -362,6 +475,8 @@ namespace {
         ZEND_NAMED_ME(toJson, xml_to_json, arginfo_to_json, ZEND_ACC_PUBLIC | ZEND_ACC_STATIC)
         ZEND_NAMED_ME(toArray, xml_to_array, arginfo_to_array, ZEND_ACC_PUBLIC | ZEND_ACC_STATIC)
         ZEND_NAMED_ME(rows, xml_rows, arginfo_rows, ZEND_ACC_PUBLIC | ZEND_ACC_STATIC)
+        ZEND_NAMED_ME(value, xml_value, arginfo_value, ZEND_ACC_PUBLIC | ZEND_ACC_STATIC)
+        ZEND_NAMED_ME(keys, xml_keys, arginfo_keys, ZEND_ACC_PUBLIC | ZEND_ACC_STATIC)
         ZEND_NAMED_ME(isXml, xml_is_xml, arginfo_is_xml, ZEND_ACC_PUBLIC | ZEND_ACC_STATIC)
         ZEND_NAMED_ME(fromArray, xml_from_array, arginfo_from_array, ZEND_ACC_PUBLIC | ZEND_ACC_STATIC)
         ZEND_NAMED_ME(fromJson, xml_from_json, arginfo_from_json, ZEND_ACC_PUBLIC | ZEND_ACC_STATIC)

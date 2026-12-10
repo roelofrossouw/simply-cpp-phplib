@@ -1382,6 +1382,15 @@ final class VideoTiler
  * - max_bytes, max_depth (0: none): larger or deeper is an error (on_error applies).
  * - null_result ('json'): 'null' gives null where the JSON is null (nothing left, no root).
  *
+ * Extra (1.35).
+ * - nocase (false): every pattern (keys, root, rows' element, value's path) ignores ASCII case.
+ * - boolean_values ([]): ['Y' => true, 'N' => false, ...]: such text as true or false; only under
+ *   boolean_keys when there are any, never under string_keys.
+ * - number_format (''): 'za' ('R 1 500,00' is 1500.00) or 'en' ('$1,500.00' is 1500.00): such text as a
+ *   number under number_keys, or where types are on when there are none; text that isn't stays text.
+ * - sort_keys (false): every object's keys in jsonb's order (shorter first), so the text hashes as the stored jsonb.
+ * - on_error 'message' (toJson, toArray, rows): {"error": "why"} in place of the value, or as the one row.
+ *
  * @link https://github.com/roelofrossouw/simply-cpp/wiki/PHP
  */
 final class Xml
@@ -1389,7 +1398,7 @@ final class Xml
     /**
      * The document as compact JSON text: no white space, keys in a fixed order, numbers as written.
      *
-     * @param array{soap?: bool, root?: ?string, arrays?: string|string[], types?: bool|string|string[], prefixes?: bool, encoding?: ?string, on_error?: 'error'|'null', strip_empty?: bool, drop_keys?: string|string[], drop_values?: string|string[], null_values?: string|string[], trim?: bool, nested_xml?: bool, string_keys?: string|string[], root_fallback?: bool, keep_keys?: string|string[], unwrap?: string|string[], rename?: array<string, string>, attribute_prefix?: string, text_key?: string, attributes?: bool, date_only?: bool, pretty?: bool, max_bytes?: int, max_depth?: int, null_result?: 'json'|'null'} $options
+     * @param array{soap?: bool, root?: ?string, arrays?: string|string[], types?: bool|string|string[], prefixes?: bool, encoding?: ?string, on_error?: 'error'|'null'|'message', strip_empty?: bool, drop_keys?: string|string[], drop_values?: string|string[], null_values?: string|string[], trim?: bool, nested_xml?: bool, string_keys?: string|string[], root_fallback?: bool, keep_keys?: string|string[], unwrap?: string|string[], rename?: array<string, string>, attribute_prefix?: string, text_key?: string, attributes?: bool, date_only?: bool, pretty?: bool, max_bytes?: int, max_depth?: int, null_result?: 'json'|'null', nocase?: bool, boolean_values?: array<string, bool>, boolean_keys?: string|string[], number_format?: ''|'za'|'en', number_keys?: string|string[], sort_keys?: bool} $options
      * @throws Exception When the XML isn't well-formed (unless on_error is 'null'), or an option is wrong.
      */
     public static function toJson(string $xml, array $options = []): ?string
@@ -1400,7 +1409,7 @@ final class Xml
      * As json_decode(Xml::toJson($xml, $options), true): arrays, strings and nulls (numbers and booleans
      * with types).
      *
-     * @param array{soap?: bool, root?: ?string, arrays?: string|string[], types?: bool|string|string[], prefixes?: bool, encoding?: ?string, on_error?: 'error'|'null', strip_empty?: bool, drop_keys?: string|string[], drop_values?: string|string[], null_values?: string|string[], trim?: bool, nested_xml?: bool, string_keys?: string|string[], root_fallback?: bool, keep_keys?: string|string[], unwrap?: string|string[], rename?: array<string, string>, attribute_prefix?: string, text_key?: string, attributes?: bool, date_only?: bool, pretty?: bool, max_bytes?: int, max_depth?: int, null_result?: 'json'|'null'} $options
+     * @param array{soap?: bool, root?: ?string, arrays?: string|string[], types?: bool|string|string[], prefixes?: bool, encoding?: ?string, on_error?: 'error'|'null'|'message', strip_empty?: bool, drop_keys?: string|string[], drop_values?: string|string[], null_values?: string|string[], trim?: bool, nested_xml?: bool, string_keys?: string|string[], root_fallback?: bool, keep_keys?: string|string[], unwrap?: string|string[], rename?: array<string, string>, attribute_prefix?: string, text_key?: string, attributes?: bool, date_only?: bool, pretty?: bool, max_bytes?: int, max_depth?: int, null_result?: 'json'|'null', nocase?: bool, boolean_values?: array<string, bool>, boolean_keys?: string|string[], number_format?: ''|'za'|'en', number_keys?: string|string[], sort_keys?: bool} $options
      * @throws Exception When the XML isn't well-formed (unless on_error is 'null'), or an option is wrong.
      */
     public static function toArray(string $xml, array $options = []): mixed
@@ -1416,6 +1425,32 @@ final class Xml
      * @throws Exception When the XML isn't well-formed (unless on_error is 'null'), or an option is wrong.
      */
     public static function rows(string $xml, string $element, array $options = []): ?array
+    {
+    }
+
+    /**
+     * The text of the first element $path names ('Result/VinOrChassis', '/Envelope/Body/R/Id'), or of an
+     * attribute ('Vehicle/@n'), entities decoded. Reads only up to the match, so it's quick on a large
+     * document (and the rest isn't checked). (1.35)
+     *
+     * @param array{nocase?: bool, trim?: bool, null_values?: string|string[], encoding?: ?string, on_error?: 'error'|'null'} $options
+     * @return ?string Null when it's empty, xsi:nil, not there, or XML on_error 'null' skips.
+     * @throws Exception When the XML isn't well-formed before the match (unless on_error is 'null'), or an option is wrong.
+     */
+    public static function value(string $xml, string $path, array $options = []): ?string
+    {
+    }
+
+    /**
+     * The keys of toJson()'s JSON with these options, in the order first seen: each key's path ('/R/Vehicle/Make';
+     * list items add no part), what its value is ('object', 'array', 'string', 'number', 'boolean', 'null', or
+     * 'empty' for "", {} and []) and how often it's there. (1.35)
+     *
+     * @param array $options As toJson()'s, without null_result and on_error 'message'.
+     * @return ?list<array{path: string, type: string, count: int}> Null for XML on_error 'null' skips.
+     * @throws Exception When the XML isn't well-formed (unless on_error is 'null'), or an option is wrong.
+     */
+    public static function keys(string $xml, array $options = []): ?array
     {
     }
 

@@ -129,6 +129,10 @@ $data = SC\Xml::toArray($reply, ['root' => 'VehicleValueInfo', 'arrays' => ['Veh
 // types as a list of keys, string_keys; as sc-pglib's sc_xml_to_jsonb() options
 // shapes (1.34): root as a path ('Result/response'), root_fallback, keep_keys, unwrap, rename, attribute_prefix,
 // text_key, attributes, date_only, pretty, max_bytes, max_depth, null_result ('null': null for a JSON null)
+// more (1.35): nocase, boolean_values (['Y' => true]), boolean_keys, number_format ('za': 'R 1 500,00'; 'en'),
+// number_keys, sort_keys (jsonb's key order), on_error 'message' ({"error": "why"} in its place)
+$vin = SC\Xml::value($reply, 'Result/VinOrChassis', ['trim' => true]);  // one text ('V/@n' an attribute); null if missing
+$keys = SC\Xml::keys($reply);   // [['path' => '/R/Id', 'type' => 'string', 'count' => 1], ...]
 $rows = SC\Xml::rows($report, 'TxInfAndSts', ['strip_empty' => true]);   // one array per element
 SC\Xml::isXml($text);                                                    // well-formed XML?
 $xml = SC\Xml::fromArray(['GetInfo' => ['Id' => '04']], ['soap' => true, 'namespace' => 'http://tempuri.org/']);

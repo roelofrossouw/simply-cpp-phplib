@@ -64,3 +64,29 @@ check(throws(fn() => SC\Xml::toJson('<a/>', ['types' => 1])), 'a flag must be a 
 check(throws(fn() => SC\Xml::toJson('<a/>', ['arrays' => [1]])), 'arrays must be names');
 check(throws(fn() => SC\Xml::toJson('<a/>', ['on_error' => 'skip'])), 'on_error must be error or null');
 check(SC\Xml::toJson('<!DOCTYPE a [<!ENTITY x SYSTEM "file:///etc/passwd">]><a>[&x;]</a>') === '{"a":"[]"}', 'external entities are never read');
+
+// 1.35: one value, a key survey, the extra options, on_error 'message'
+$doc = '<r><Result><Vin> AB1 </Vin><V n="7"/><Blank/><Flag>Y</Flag><Amount>R 1 500,00</Amount></Result></r>';
+check(SC\Xml::value($doc, 'Result/Vin', ['trim' => true]) === 'AB1', 'value: an element');
+check(SC\Xml::value($doc, 'V/@n') === '7', 'value: an attribute');
+check(SC\Xml::value($doc, 'Blank') === null && SC\Xml::value($doc, 'Missing') === null, 'value: empty or missing is null');
+check(SC\Xml::value($doc, 'result/vin', ['nocase' => true]) === ' AB1 ', 'value: nocase');
+check(throws(fn() => SC\Xml::value('<a><b></a>', 'c')), 'value: bad XML throws');
+check(SC\Xml::value('<a><b></a>', 'c', ['on_error' => 'null']) === null, 'value: on_error null');
+check(throws(fn() => SC\Xml::value('<a/>', 'a', ['on_error' => 'message'])), 'value: no on_error message');
+check(throws(fn() => SC\Xml::value('<a/>', 'a', ['sort_keys' => true])), 'value: only its options');
+check(SC\Xml::keys('<r><i><a>1</a></i><i><a>2</a></i><i><a></a></i></r>') === [
+    ['path' => '/r', 'type' => 'object', 'count' => 1],
+    ['path' => '/r/i', 'type' => 'array', 'count' => 1],
+    ['path' => '/r/i/a', 'type' => 'string', 'count' => 2],
+    ['path' => '/r/i/a', 'type' => 'null', 'count' => 1],
+], 'keys: paths, types and counts');
+check(SC\Xml::toJson($doc, ['keep_keys' => ['Flag', 'Amount'], 'boolean_values' => ['Y' => true, 'N' => false], 'number_format' => 'za', 'number_keys' => 'Amount'])
+      === '{"r":{"Result":{"Flag":true,"Amount":1500.00}}}', 'boolean_values and number_format');
+check(SC\Xml::toJson('<r><a>1</a></r>', ['boolean_values' => ['1' => true]]) === '{"r":{"a":true}}', "boolean_values: a key PHP keeps as a number");
+check(SC\Xml::toJson('<r><aa>2</aa><b>1</b></r>', ['sort_keys' => true]) === '{"r":{"b":"1","aa":"2"}}', 'sort_keys');
+check(str_starts_with(SC\Xml::toJson('<a><b></a>', ['on_error' => 'message']), '{"error":"'), 'on_error message');
+check(array_keys(SC\Xml::toArray('<a><b></a>', ['on_error' => 'message'])) === ['error'], 'on_error message as an array');
+check(count(SC\Xml::rows('<r><i>1</i><b></r>', 'i', ['on_error' => 'message'])) === 1, 'rows: on_error message is one row');
+check(throws(fn() => SC\Xml::toJson('<a/>', ['number_format' => 'us'])), 'number_format must be za or en');
+check(throws(fn() => SC\Xml::toJson('<a/>', ['boolean_values' => ['Y' => 1]])), 'boolean_values must be booleans');
