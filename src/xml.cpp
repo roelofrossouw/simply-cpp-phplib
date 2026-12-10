@@ -4,8 +4,10 @@
 //     $json = SC\Xml::toJson($reply);                      // a SOAP Envelope: its Body's value
 //     $data = SC\Xml::toArray($reply, ['root' => 'VehicleValue', 'arrays' => ['Item']]);
 //
-// Options, by sc::web::xml_json_options' names: soap, root, arrays, types, prefixes, encoding; and
-// on_error, 'error' (the default: an SC\Exception) or 'null'. Static methods: nothing is kept
+// Options, by sc::web::xml_json_options' names: soap, root, arrays, types, prefixes, encoding; since
+// 1.33 sc::web::xml_json_filter's: strip_empty, drop_keys, drop_values, null_values, trim, nested_xml,
+// string_keys, and types as a list of keys (its type_keys); and on_error, 'error' (the default: an
+// SC\Exception) or 'null'. Static methods: nothing is kept
 // between calls.
 
 #include "php_glue.h"
@@ -19,10 +21,12 @@ extern "C" {
 
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace {
     struct settings {
         sc::web::xml_json_options options;
+        sc::web::xml_json_filter filter;
         bool null_on_error = false;
     };
 
@@ -45,10 +49,41 @@ namespace {
                 else if (Z_TYPE_P(value) == IS_STRING) target = sc::php::view(Z_STR_P(value));
                 else throw std::invalid_argument{"SC\\Xml: " + name + " must be a string"};
             };
+            // A string or an array of strings
+            const auto list = [&](std::vector<std::string> &target) {
+                target.clear();
+                if (Z_TYPE_P(value) == IS_STRING) {
+                    target.emplace_back(sc::php::view(Z_STR_P(value)));
+                    return;
+                }
+                if (Z_TYPE_P(value) != IS_ARRAY) throw std::invalid_argument{"SC\\Xml: " + name + " must be a string or an array of strings"};
+                zval *item;
+                ZEND_HASH_FOREACH_VAL(Z_ARRVAL_P(value), item) {
+                    ZVAL_DEREF(item);
+                    if (Z_TYPE_P(item) != IS_STRING) throw std::invalid_argument{"SC\\Xml: " + name + " must be a string or an array of strings"};
+                    target.emplace_back(sc::php::view(Z_STR_P(item)));
+                } ZEND_HASH_FOREACH_END();
+            };
             if (name == "soap") {
                 flag(s.options.soap);
             } else if (name == "types") {
-                flag(s.options.types);
+                if (Z_TYPE_P(value) == IS_TRUE || Z_TYPE_P(value) == IS_FALSE) flag(s.options.types);
+                else if (Z_TYPE_P(value) == IS_STRING || Z_TYPE_P(value) == IS_ARRAY) list(s.filter.type_keys); // only these keys
+                else throw std::invalid_argument{"SC\\Xml: types must be true, false or a list of keys"};
+            } else if (name == "string_keys") {
+                list(s.filter.string_keys);
+            } else if (name == "strip_empty") {
+                flag(s.filter.strip_empty);
+            } else if (name == "trim") {
+                flag(s.filter.trim);
+            } else if (name == "nested_xml") {
+                flag(s.filter.nested_xml);
+            } else if (name == "drop_keys") {
+                list(s.filter.drop_keys);
+            } else if (name == "drop_values") {
+                list(s.filter.drop_values);
+            } else if (name == "null_values") {
+                list(s.filter.null_values);
             } else if (name == "prefixes") {
                 flag(s.options.prefixes);
             } else if (name == "root") {
@@ -56,18 +91,7 @@ namespace {
             } else if (name == "encoding") {
                 text(s.options.encoding);
             } else if (name == "arrays") {
-                if (Z_TYPE_P(value) == IS_STRING) {
-                    s.options.arrays = {std::string{sc::php::view(Z_STR_P(value))}};
-                } else if (Z_TYPE_P(value) == IS_ARRAY) {
-                    zval *item;
-                    ZEND_HASH_FOREACH_VAL(Z_ARRVAL_P(value), item) {
-                        ZVAL_DEREF(item);
-                        if (Z_TYPE_P(item) != IS_STRING) throw std::invalid_argument{"SC\\Xml: arrays must be elements' names"};
-                        s.options.arrays.emplace_back(sc::php::view(Z_STR_P(item)));
-                    } ZEND_HASH_FOREACH_END();
-                } else {
-                    throw std::invalid_argument{"SC\\Xml: arrays must be elements' names"};
-                }
+                list(s.options.arrays);
             } else if (name == "on_error") {
                 std::string mode;
                 text(mode);
@@ -84,7 +108,7 @@ namespace {
     bool convert(const zend_string *xml, HashTable *options, std::string &json) {
         const settings s = read_settings(options);
         try {
-            json = sc::web::xml_to_json(sc::php::view(xml), s.options);
+            json = sc::web::xml_to_json(sc::php::view(xml), s.options, s.filter);
             return true;
         } catch (const sc::web::error &) {
             if (s.null_on_error) return false;

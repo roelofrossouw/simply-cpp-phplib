@@ -27,6 +27,13 @@ check(throws(fn() => SC\Xml::toArray('not xml')), 'and from toArray');
 check(SC\Xml::toJson('<a><b></a>', ['on_error' => 'null']) === null, "on_error 'null'");
 check(SC\Xml::toArray('<a><b></a>', ['on_error' => 'null']) === null, "on_error 'null' in toArray");
 check(throws(fn() => SC\Xml::toJson('<a/>', ['colour' => 1])), 'an unknown option throws');
+$clean = '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><R xmlns:i="http://www.w3.org/2001/XMLSchema-instance"><Date>0001-01-01T00:00:00</Date><DateFieldSpecified>false</DateFieldSpecified><Make i:type="t"> X </Make><Opt i:nil="true"/><Mass>1500</Mass><Id>0401</Id><Dash>-</Dash><Items><Item><Code/></Item><Item><Code>A</Code></Item></Items><Doc>&lt;v&gt;&lt;p&gt;1&lt;/p&gt;&lt;/v&gt;</Doc></R></s:Body></s:Envelope>';
+check(SC\Xml::toJson($clean, ['strip_empty' => true, 'drop_keys' => ['*FieldSpecified', '@xmlns*', '@type'], 'drop_values' => ['0001-01-01T00:00:00'], 'null_values' => '-', 'trim' => true, 'nested_xml' => true, 'types' => true, 'string_keys' => ['Id']])
+      === '{"R":{"Make":"X","Mass":1500,"Id":"0401","Items":{"Item":[{"Code":"A"}]},"Doc":{"v":{"p":1}}}}', 'the filter options, as sc-pglib has them');
+check(SC\Xml::toJson($clean, ['types' => ['Mass', 'p']])
+      === '{"R":{"Date":"0001-01-01T00:00:00","DateFieldSpecified":"false","Make":{"@type":"t","#text":" X "},"Opt":null,"Mass":1500,"Id":"0401","Dash":"-","Items":{"Item":[{"Code":null},{"Code":"A"}]},"Doc":"<v><p>1</p></v>"}}', 'types as a list of keys');
+check(SC\Xml::toArray('<a><b/></a>', ['strip_empty' => true]) === null, 'nothing left is null');
+check(throws(fn() => SC\Xml::toJson('<a/>', ['drop_keys' => 1])), 'a list must be strings');
 check(throws(fn() => SC\Xml::toJson('<a/>', ['types' => 1])), 'a flag must be a bool');
 check(throws(fn() => SC\Xml::toJson('<a/>', ['arrays' => [1]])), 'arrays must be names');
 check(throws(fn() => SC\Xml::toJson('<a/>', ['on_error' => 'skip'])), 'on_error must be error or null');

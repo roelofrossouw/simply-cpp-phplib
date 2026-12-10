@@ -125,6 +125,8 @@ $json = SC\Xml::toJson($reply);         // SOAP: the Body's value; prefixes gone
 // {"GetVehicleInfoResponse":{"GetVehicleInfoResult":{"ApplicationID":"...","ErrorMessage":null,...}}}
 $data = SC\Xml::toArray($reply, ['root' => 'VehicleValueInfo', 'arrays' => ['VehicleValue']]);  // as json_decode(..., true)
 // options: soap, root, arrays, types (numbers and booleans as JSON's), prefixes, encoding, on_error ('null': null, not an exception)
+// cleaning (1.33): strip_empty, drop_keys (['*FieldSpecified', '@type']), drop_values, null_values, trim, nested_xml,
+// types as a list of keys, string_keys; as sc-pglib's sc_xml_to_jsonb() options
 // attributes are "@name", text beside elements "#text", repeated elements arrays, i:nil and empty ones null
 
 $png = SC\svg_to_png($svg, 800);        // 800 wide; width and height 0 (the default): its own size

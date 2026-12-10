@@ -24,7 +24,7 @@ find_or_install_package(sc-core simply-cpp-dev simply-cpp 4.0.0)
 # SC\Rest: sc::http::client (sc-http 1.1.0: queries, forms, multipart, client keys with a passphrase, redirects,
 # idle limits, curl's error numbers, compressed answers).
 find_or_install_package(sc-http simply-cpp-http-dev simply-cpp-http 4.0.0)
-find_or_install_package(sc-web simply-cpp-web-dev simply-cpp-web 3.2.1) # 3.2.0: sc::web::xml_to_json (SC\Xml), the converter sc-pglib uses; 3.2.1 as sc-pglib needs
+find_or_install_package(sc-web simply-cpp-web-dev simply-cpp-web 3.3.0) # 3.2.0: sc::web::xml_to_json (SC\Xml), the converter sc-pglib uses; 3.2.1 as sc-pglib needs; 3.3.0: xml_json_filter (cleaning options, 1.33)
 find_or_install_package(sc-image simply-cpp-image-dev simply-cpp-image 7.2.1) # 7.1.0: sc::image::raster (SC\Image); 7.2.1: sc::image::video_tiler (SC\VideoTiler), a stopped write leaves nothing
 find_or_install_package(sc-html2pdf simply-cpp-html2pdf-dev simply-cpp-html2pdf 3.1.2) # 3.1.0 grew sc::html2pdf::options (toc_headings, keep_with_next, repeat_table_headers): built against 3.0.x it crashes on 3.1 (2026-11-25 PHP-FPM SIGSEGV on apache1-3); # 1.6.7: exports only its own code (its sc-pdflite copy took over libsc-pdflite's); 1.6.0: the check SC\Html2Pdf's time limit uses; 1.6.1: #section# images; 1.6.2: images in table cells sized as shown; 1.6.4: one-sided borders without hairlines in Adobe Reader
 # SC\Pdf: existing PDFs read, merged, decorated and protected.
@@ -132,5 +132,5 @@ set(CPACK_DEBIAN_RUNTIME_PACKAGE_CONFLICTS "html2pdf-php")
 # The modules' packages are named, not left to dpkg-shlibdeps: on a build server the libraries it
 # links are the deploys' own copies in /usr/local/lib, which no package owns.
 package_sc_module(DEPENDS "phpapi-${SC_PHPLIB_PHP_API}" "php${SC_PHPLIB_PHP_MINOR}-common"
-        "simply-cpp (>= 4.0.0~)" "simply-cpp-web (>= 3.2.1~)" "simply-cpp-http (>= 4.0.0~)" "simply-cpp-image (>= 7.2.1~)" "simply-cpp-html2pdf (>= 3.1.2~)" "simply-cpp-pdflite (>= 6.0.0~)" "simply-cpp-office (>= 4.0.0~)" "simply-cpp-passkey (>= 4.0.0~)" "simply-cpp-passkey-tools (>= 2.0.0~)"
+        "simply-cpp (>= 4.0.0~)" "simply-cpp-web (>= 3.3.0~)" "simply-cpp-http (>= 4.0.0~)" "simply-cpp-image (>= 7.2.1~)" "simply-cpp-html2pdf (>= 3.1.2~)" "simply-cpp-pdflite (>= 6.0.0~)" "simply-cpp-office (>= 4.0.0~)" "simply-cpp-passkey (>= 4.0.0~)" "simply-cpp-passkey-tools (>= 2.0.0~)"
         "simply-cpp-bootstrap-email (>= 4.0.0~)" "simply-cpp-qrencode (>= 5.0.0~)" "simply-cpp-mime (>= 4.0.0~)" "simply-cpp-bankserv (>= 4.0.0~)")
