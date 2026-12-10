@@ -135,6 +135,7 @@ $vin = SC\Xml::value($reply, 'Result/VinOrChassis', ['trim' => true]);  // one t
 $keys = SC\Xml::keys($reply);   // [['path' => '/R/Id', 'type' => 'string', 'count' => 1], ...]
 $rows = SC\Xml::rows($report, 'TxInfAndSts', ['strip_empty' => true]);   // one array per element
 SC\Xml::isXml($text);                                                    // well-formed XML?
+// A UTF-8 byte order mark before <?xml (TransUnion replies before mid-2024) is fine; check with isXml(), not str_starts_with($xml, '<')
 $xml = SC\Xml::fromArray(['GetInfo' => ['Id' => '04']], ['soap' => true, 'namespace' => 'http://tempuri.org/']);
 // fromJson($json, ...) the same from JSON text; options root, soap, namespace, declaration, nil, attribute_prefix, text_key, pretty, on_error
 // attributes are "@name", text beside elements "#text", repeated elements arrays, i:nil and empty ones null
